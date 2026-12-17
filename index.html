@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>图颜 SnapGlow V2 · 微信截图一键打码美化 + 小红书多图批量工具</title>
+  <style>
+    :root {
+      --bg: #0c1116;
+      --panel: #151c24;
+      --panel-2: #1e2732;
+      --border: #2a3645;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --brand: #10b981;
+      --brand-hover: #059669;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #38bdf8);
+      display: flex; align-items: center; justify-content: center; font-size: 15px; color: #042f2e;
+    }
+    .pill {
+      font-size: 11.5px; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+      background: rgba(16,185,129,0.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.32);
+    }
+    .pill-quota {
+      background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.32);
+    }
+    .header-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--ink);
+      padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: #475569; background: #263342; }
+    .btn-primary { background: var(--brand); border-color: var(--brand); color: #022c22; }
+    .btn-primary:hover { background: var(--brand-hover); color: #fff; }
+    .btn-blue { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .btn-active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+    .btn-warn { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fde68a; }
+    .pro-tag {
+      font-size: 10px; background: #f59e0b; color: #271502; padding: 1px 5px;
+      border-radius: 4px; font-weight: 900; margin-left: 3px;
+    }
+
+    .workspace {
+      flex: 1; display: grid; grid-template-columns: 336px 1fr; min-height: 0;
+    }
+    aside {
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .group {
+      background: rgba(255,255,255,0.02); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px;
+    }
+    .group-title {
+      font-size: 12.5px; font-weight: 800; color: #e2e8f0; margin: 0 0 9px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .ratio-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .ratio-btn {
+      padding: 7px 6px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: #cbd5e1; font-size: 12px; font-weight: 600;
+      cursor: pointer; text-align: center;
+    }
+    .ratio-btn.active { background: rgba(16,185,129,0.2); border-color: var(--brand); color: #6ee7b7; }
+
+    .bg-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    .bg-swatch {
+      height: 32px; border-radius: 8px; cursor: pointer;
+      border: 2px solid transparent; transition: transform 0.12s;
+    }
+    .bg-swatch:hover { transform: scale(1.07); }
+    .bg-swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--brand); }
+
+    .control-row { margin-bottom: 9px; }
+    .control-row:last-child { margin-bottom: 0; }
+    .control-label {
+      display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--brand); cursor: pointer; }
+    input[type="text"], select {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0c1116; color: var(--ink); font-size: 12.5px;
+    }
+
+    main {
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: 16px; overflow: auto;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(16,185,129,0.06), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(56,189,248,0.06), transparent 45%),
+        var(--bg);
+    }
+    .toolbar-float {
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 10px;
+    }
+    /* 批量多图缩略图队列条 */
+    .batch-strip {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+      margin-bottom: 12px; max-width: 100%; padding: 8px 12px;
+      background: rgba(255,255,255,0.03); border: 1px dashed var(--border); border-radius: 12px;
+    }
+    .thumb-item {
+      position: relative; width: 54px; height: 54px; border-radius: 8px; overflow: hidden;
+      border: 2px solid transparent; cursor: pointer; background: #1e293b;
+    }
+    .thumb-item.active { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(16,185,129,0.3); }
+    .thumb-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-del {
+      position: absolute; top: 1px; right: 1px; width: 16px; height: 16px; border-radius: 50%;
+      background: rgba(0,0,0,0.75); color: #fff; border: none; font-size: 11px; line-height: 16px;
+      text-align: center; cursor: pointer; padding: 0;
+    }
+
+    .stage-wrap {
+      position: relative; max-width: 100%; max-height: calc(100vh - 245px);
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 14px; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.48);
+      overflow: hidden; border: 1px solid var(--border); touch-action: none;
+    }
+    canvas {
+      display: block; max-width: 100%; max-height: calc(100vh - 248px);
+      width: auto; height: auto; cursor: default; touch-action: none;
+    }
+    canvas.redact-cursor { cursor: crosshair; }
+
+    .hint-bar { margin-top: 10px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+
+    /* 弹窗 */
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-mask.show { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      max-width: 440px; width: 100%; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 17px; }
+    .modal p, .modal li { font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+    .modal ul { padding-left: 18px; margin: 8px 0 14px; }
+    .price-box {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
+    }
+    .price-card {
+      background: #0c1116; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .price-card.featured { border-color: var(--brand); background: rgba(16,185,129,0.08); }
+    .price-num { font-size: 20px; font-weight: 900; color: #6ee7b7; }
+
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #022c22; font-weight: 800; font-size: 13px;
+      padding: 9px 18px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 60;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); order: 2; }
+      main { order: 1; min-height: 52vh; padding: 12px; }
+      .stage-wrap, canvas { max-height: 50vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot">✦</div>
+      <span>图颜 SnapGlow V2</span>
+      <span class="pill">纯本地处理 · 断网可用</span>
+      <span class="pill pill-quota" id="quotaBadge">今日免费无水印：3 / 3</span>
+    </div>
+    <div class="header-actions">
+      <label class="btn" style="cursor:pointer;">
+        上传/多选截图
+        <input id="fileInput" type="file" accept="image/*" multiple style="display:none;" />
+      </label>
+      <button class="btn" id="btnDemoWechat">微信聊天示例</button>
+      <button class="btn" id="btnDemoOffer">Offer 示例</button>
+      <button class="btn btn-warn" id="btnLicense">
+        <span id="licenseStatus">免费版 · 19.9 买断解锁全功能</span>
+      </button>
+      <button class="btn" id="btnCopy">复制当前图</button>
+      <button class="btn btn-primary" id="btnDownload">导出高清 PNG</button>
+      <button class="btn btn-blue" id="btnBatchExport">批量导出全部 <span class="pro-tag">PRO</span></button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside>
+      <div class="group">
+        <div class="group-title">
+          <span>1. 隐私打码（微信聊天专属一条龙）</span>
+        </div>
+        <button class="btn btn-primary" id="btnWechatAutoMask" style="width:100%;justify-content:center;margin-bottom:7px;">
+          ⚡ 一键遮微信头像列 + 顶部昵称
+        </button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn" id="btnRedactMode" style="flex:1;justify-content:center;">手动框选打码</button>
+          <button class="btn" id="btnUndoRedact">撤销</button>
+          <button class="btn" id="btnClearRedact">清空</button>
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>打码样式</span></div>
+          <select id="redactStyle">
+            <option value="mosaic">像素马赛克（不可逆最安全）</option>
+            <option value="blur">高级毛玻璃柔焦</option>
+            <option value="solid">纯色遮挡条</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">2. 平台尺寸预设（发帖免裁切）</div>
+        <div class="ratio-grid" id="ratioGrid">
+          <button class="ratio-btn active" data-ratio="auto">自适应紧凑</button>
+          <button class="ratio-btn" data-ratio="3:4">小红书 3:4</button>
+          <button class="ratio-btn" data-ratio="1:1">闲鱼 / 朋友圈 1:1</button>
+          <button class="ratio-btn" data-ratio="9:16">抖音 / 竖屏 9:16</button>
+          <button class="ratio-btn" data-ratio="16:9">PPT / B站 16:9</button>
+          <button class="ratio-btn" data-ratio="4:3">公众号 4:3</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">
+          <span>3. 顶流高审美背景预设（20 套）</span>
+          <small style="color:var(--muted);">前 10 免费</small>
+        </div>
+        <div class="bg-grid" id="bgGrid"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">4. 设备样机框与质感精调</div>
+        <div class="control-row">
+          <div class="control-label"><span>外观边框</span></div>
+          <select id="frameStyle">
+            <option value="phone-dark">iPhone 极简暗夜手机框（晒微信必选）</option>
+            <option value="phone-light">iPhone 极简珍珠白手机框</option>
+            <option value="mac-light">Mac 浅色极简窗口栏</option>
+            <option value="mac-dark">Mac 暗夜极简窗口栏</option>
+            <option value="glass">悬浮毛玻璃外框</option>
+            <option value="none">纯截图无边框</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>留白边距</span><span id="valPad">68px</span></div>
+          <input id="rngPad" type="range" min="16" max="160" value="68" />
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>圆角弧度</span><span id="valRadius">24px</span></div>
+          <input id="rngRadius" type="range" min="0" max="46" value="24" />
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>悬浮阴影</span><span id="valShadow">45%</span></div>
+          <input id="rngShadow" type="range" min="0" max="90" value="45" />
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">5. 封面大字标题（可选）</div>
+        <div class="control-row">
+          <input id="inpTitle" type="text" placeholder="主标题：如「和 HR 聊完这 3 句直接拿 Offer」" />
+        </div>
+        <div class="control-row">
+          <input id="inpSub" type="text" placeholder="副标题（可选）：如「真实聊天记录已一键打码」" />
+        </div>
+      </div>
+    </aside>
+
+    <main id="dropZone">
+      <div class="toolbar-float">
+        <button class="btn" id="btnCompare">按住对比原图</button>
+        <span class="btn" style="cursor:default;color:var(--muted);">支持手机多选 / 电脑 Ctrl+V 粘贴 / 拖拽多图批量统一风格</span>
+      </div>
+
+      <div class="batch-strip" id="batchStrip"></div>
+
+      <div class="stage-wrap">
+        <canvas id="stage"></canvas>
+      </div>
+      <div class="hint-bar">
+        隐私承诺：所有打码与渲染 100% 在你当前手机/电脑浏览器本地完成，<strong>绝不上传任何图片到服务器</strong>。<br/>
+        免费版每天赠送 <strong>3 张高清无水印导出</strong>（绝不导出偷袭压缩画质）；超过后仅在右下角留白处加极淡小字水印。
+      </div>
+    </main>
+  </div>
+
+  <!-- 买断权益弹窗 -->
+  <div class="modal-mask" id="licenseModal">
+    <div class="modal">
+      <h3>解锁「图颜 SnapGlow」单设备买断版</h3>
+      <p>我们拒绝“导出偷袭降画质”和“自动续费套路”，价格与权益全程明示：</p>
+      <div class="price-box">
+        <div class="price-card">
+          <div style="font-size:12px;color:#94a3b8;">尝鲜体验</div>
+          <div class="price-num">¥9.9</div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">7 天全功能体验码</div>
+        </div>
+        <div class="price-card featured">
+          <div style="font-size:12px;color:#6ee7b7;">主推买断（一次付费）</div>
+          <div class="price-num">¥19.9</div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">单设备长期买断，无续费</div>
+        </div>
+      </div>
+      <ul>
+        <li>无限次高清无水印导出（原图分辨率零压缩）</li>
+        <li>解锁「多图批量统一风格一键全部导出」（小红书多图刚需）</li>
+        <li>解锁全部 20 套顶流高审美渐变与莫兰迪纯色预设</li>
+        <li>支持 7 天不好用按平台规则协商退款</li>
+      </ul>
+      <input id="inpCode" type="text" placeholder="输入已购激活码（如 SG2027-PRO-001）" style="margin-bottom:12px;" />
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" id="btnCloseModal">先用免费额度</button>
+        <button class="btn btn-primary" id="btnActivate">立即激活</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已保存</div>
+
+  <script>
+    const PRESETS = [
+      // 前 10 套免费
+      { name: '鼠尾草奶油', colors: ['#e7f0eb', '#c8dfd4', '#a6cbbd'], darkText: true, pro: false },
+      { name: '晨雾蓝紫', colors: ['#e0e7ff', '#c7d2fe', '#ddd6fe'], darkText: true, pro: false },
+      { name: '蜜桃日落', colors: ['#ffedd5', '#fecdd3', '#fbcfe8'], darkText: true, pro: false },
+      { name: '极简暖白', colors: ['#f8fafc', '#f1f5f9', '#e2e8f0'], darkText: true, pro: false },
+      { name: '翡翠极光', colors: ['#0f766e', '#059669', '#34d399'], darkText: false, pro: false },
+      { name: '深海午夜', colors: ['#0f172a', '#1e293b', '#334155'], darkText: false, pro: false },
+      { name: '薄荷冰川', colors: ['#ecfeff', '#cffafe', '#a5f3fc'], darkText: true, pro: false },
+      { name: '香槟杏仁', colors: ['#fefce8', '#fef3c7', '#fde68a'], darkText: true, pro: false },
+      { name: '晚霞珊瑚', colors: ['#fff1f2', '#ffe4e6', '#fecdd3'], darkText: true, pro: false },
+      { name: '极简纯灰', colors: ['#e5e7eb', '#d1d5db', '#cbd5e1'], darkText: true, pro: false },
+      // 后 10 套 PRO 顶流高阶配色
+      { name: '赛博靛蓝', colors: ['#312e81', '#4f46e5', '#06b6d4'], darkText: false, pro: true },
+      { name: '晚霞绯红', colors: ['#9f1239', '#e11d48', '#fb923c'], darkText: false, pro: true },
+      { name: '黑金奢感', colors: ['#1c1917', '#44403c', '#78716c'], darkText: false, pro: true },
+      { name: '紫罗兰雾', colors: ['#4c1d95', '#7c3aed', '#ec4899'], darkText: false, pro: true },
+      { name: '莫兰迪苔绿', colors: ['#1e3a34', '#2f5d50', '#638c7f'], darkText: false, pro: true },
+      { name: '奶咖燕麦', colors: ['#f5efe6', '#e8dfca', '#d8c3a5'], darkText: true, pro: true },
+      { name: '晴空柑橘', colors: ['#e0f2fe', '#bae6fd', '#fde68a'], darkText: true, pro: true },
+      { name: '深空松石', colors: ['#042f2e', '#115e59', '#14b8a6'], darkText: false, pro: true },
+      { name: '星云粉紫', colors: ['#581c87', '#9333ea', '#f472b6'], darkText: false, pro: true },
+      { name: '极简墨黑', colors: ['#09090b', '#18181b', '#27272a'], darkText: false, pro: true },
+    ];
+
+    const DAILY_FREE_LIMIT = 3;
+    const todayKey = () => 'snapglow_free_' + new Date().toISOString().slice(0, 10);
+    const getUsedFree = () => Number(localStorage.getItem(todayKey()) || '0');
+    const incUsedFree = () => localStorage.setItem(todayKey(), String(getUsedFree() + 1));
+
+    const state = {
+      items: [], // [{ id, name, img, redactions: [] }]
+      activeIdx: 0,
+      presetIdx: 0,
+      ratio: '3:4',
+      pad: 68,
+      radius: 24,
+      shadow: 45,
+      frame: 'phone-dark',
+      title: '',
+      sub: '',
+      redactMode: false,
+      redactStyle: 'mosaic',
+      drawing: null,
+      compareOriginal: false,
+      isPro: localStorage.getItem('snapglow_pro') === '1',
+      imgRectOnCanvas: { x: 0, y: 0, w: 0, h: 0 },
+    };
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    function currentItem() { return state.items[state.activeIdx] || null; }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    function updateQuotaAndLicenseUI() {
+      const qBadge = document.getElementById('quotaBadge');
+      const lStatus = document.getElementById('licenseStatus');
+      if (state.isPro) {
+        qBadge.textContent = '买断版：无限高清无水印';
+        lStatus.textContent = '✓ 已激活买断版';
+        lStatus.parentElement.classList.remove('btn-warn');
+        lStatus.parentElement.classList.add('btn-primary');
+      } else {
+        const left = Math.max(0, DAILY_FREE_LIMIT - getUsedFree());
+        qBadge.textContent = `今日免费无水印：${left} / ${DAILY_FREE_LIMIT}`;
+        lStatus.textContent = '免费版 · 19.9 买断解锁全功能';
+      }
+    }
+
+    function renderBatchStrip() {
+      const strip = document.getElementById('batchStrip');
+      strip.innerHTML = '';
+      if (!state.items.length) return;
+      const label = document.createElement('span');
+      label.style.cssText = 'font-size:12px;color:#94a3b8;font-weight:700;';
+      label.textContent = `当前队列 (${state.items.length}张)：`;
+      strip.appendChild(label);
+
+      state.items.forEach((item, idx) => {
+        const box = document.createElement('div');
+        box.className = 'thumb-item' + (idx === state.activeIdx ? ' active' : '');
+        const img = document.createElement('img');
+        img.src = item.img.src;
+        box.onclick = () => { state.activeIdx = idx; renderBatchStrip(); render(); };
+        box.appendChild(img);
+
+        if (state.items.length > 1) {
+          const del = document.createElement('button');
+          del.className = 'thumb-del';
+          del.textContent = '×';
+          del.onclick = (e) => {
+            e.stopPropagation();
+            state.items.splice(idx, 1);
+            state.activeIdx = Math.min(state.activeIdx, state.items.length - 1);
+            renderBatchStrip();
+            render();
+          };
+          box.appendChild(del);
+        }
+        strip.appendChild(box);
+      });
+    }
+
+    // 生成微信聊天高逼真示范截图（展示一键遮头像+顶部昵称效果）
+    function createWechatDemo() {
+      const c = document.createElement('canvas');
+      c.width = 540; c.height = 960;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ededed';
+      g.fillRect(0, 0, 540, 960);
+
+      // 顶部微信栏
+      g.fillStyle = '#ededed';
+      g.fillRect(0, 0, 540, 88);
+      g.strokeStyle = '#dcdcdc';
+      g.beginPath(); g.moveTo(0, 88); g.lineTo(540, 88); g.stroke();
+      g.fillStyle = '#111827';
+      g.font = 'bold 24px "Microsoft YaHei", sans-serif';
+      g.textAlign = 'center';
+      g.fillText('王主管（机械研发部）', 270, 56);
+      g.textAlign = 'left';
+      g.fillText('‹', 20, 56);
+
+      function drawMsg(isMe, y, lines, avatarColor, avatarTxt) {
+        const ax = isMe ? 464 : 18;
+        g.fillStyle = avatarColor;
+        g.fillRect(ax, y, 58, 58);
+        g.fillStyle = '#fff';
+        g.font = 'bold 20px "Microsoft YaHei", sans-serif';
+        g.fillText(avatarTxt, ax + 18, y + 37);
+
+        const bw = 340;
+        const bh = lines.length * 32 + 26;
+        const bx = isMe ? 446 - bw : 94;
+        g.fillStyle = isMe ? '#95ec69' : '#ffffff';
+        g.beginPath();
+        g.roundRect(bx, y, bw, bh, 10);
+        g.fill();
+
+        g.fillStyle = '#111827';
+        g.font = '19px "Microsoft YaHei", sans-serif';
+        lines.forEach((ln, i) => g.fillText(ln, bx + 16, y + 34 + i * 32));
+        return y + bh + 26;
+      }
+
+      let cy = 120;
+      cy = drawMsg(false, cy, ['你这次改完的机械简历我看了', '公差标注和减速器迭代写得很细', '明天下午2点来技术二面方便吗？'], '#3b82f6', '王');
+      cy = drawMsg(true, cy, ['方便的王主管！我提前把三维', '装配体和工程图作品集也带上'], '#10b981', '我');
+      cy = drawMsg(false, cy, ['行，到时候联系我手机：', '138-9999-6666，到园区A栋刷', '访客码就行，薪资面谈 10-12K'], '#3b82f6', '王');
+      cy = drawMsg(true, cy, ['收到！一定准时到，谢谢主管！'], '#10b981', '我');
+      cy = drawMsg(false, cy, ['提示：点左侧「一键遮微信头像列', '+顶部昵称」，再框选手机号即可', '1秒发小红书，绝不泄露隐私！'], '#64748b', '贴');
+
+      const img = new Image();
+      img.onload = () => {
+        state.items = [{ id: Date.now(), name: '微信聊天示范', img, redactions: [] }];
+        state.activeIdx = 0;
+        state.frame = 'phone-dark';
+        state.ratio = '3:4';
+        document.getElementById('frameStyle').value = 'phone-dark';
+        document.querySelectorAll('.ratio-btn').forEach((b) => b.classList.toggle('active', b.dataset.ratio === '3:4'));
+        applyWechatAutoMask(true);
+        renderBatchStrip();
+      };
+      img.src = c.toDataURL('image/png');
+    }
+
+    function createOfferDemo() {
+      const c = document.createElement('canvas');
+      c.width = 900; c.height = 560;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 900, 560);
+      g.fillStyle = '#1f6b57';
+      g.fillRect(0, 0, 900, 62);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 22px "Microsoft YaHei", sans-serif';
+      g.fillText('录用通知书 · 示范截图（可框选打码姓名/公司/月薪）', 26, 39);
+      g.fillStyle = '#1e293b';
+      g.font = 'bold 20px "Microsoft YaHei", sans-serif';
+      g.fillText('尊敬的 张某某 同学（138-8888-9999）：', 34, 120);
+      g.fillStyle = '#475569';
+      g.font = '18px "Microsoft YaHei", sans-serif';
+      g.fillText('恭喜通过 XX 制造科技有限公司 2027 届校园招聘！', 34, 170);
+      g.fillText('录用岗位：产品开发工程师（机械结构方向）', 34, 215);
+      g.fillText('薪酬方案：¥11,500 × 14 薪（试用期不打折）', 34, 260);
+      g.fillText('地点：厦门市火炬高新区 XX 产业园', 34, 305);
+
+      const img = new Image();
+      img.onload = () => {
+        state.items = [{
+          id: Date.now(), name: 'Offer示范', img,
+          redactions: [
+            { x: 0.11, y: 0.17, w: 0.11, h: 0.065, style: 'mosaic' },
+            { x: 0.28, y: 0.17, w: 0.20, h: 0.065, style: 'mosaic' },
+            { x: 0.13, y: 0.26, w: 0.25, h: 0.065, style: 'blur' },
+          ]
+        }];
+        state.activeIdx = 0;
+        state.frame = 'mac-light';
+        state.ratio = 'auto';
+        document.getElementById('frameStyle').value = 'mac-light';
+        document.querySelectorAll('.ratio-btn').forEach((b) => b.classList.toggle('active', b.dataset.ratio === 'auto'));
+        renderBatchStrip();
+        render();
+      };
+      img.src = c.toDataURL('image/png');
+    }
+
+    // 微信聊天一键智能遮顶部昵称栏 + 左右头像列（启发式位置自动框选，可逐个撤销/微调）
+    function applyWechatAutoMask(silent) {
+      const item = currentItem();
+      if (!item) return;
+      const st = state.redactStyle;
+      const autoBlocks = [
+        { x: 0.18, y: 0.02, w: 0.64, h: 0.065, style: st },   // 顶部对方昵称/群名
+        { x: 0.02, y: 0.10, w: 0.135, h: 0.85, style: st },   // 左侧对方头像列
+        { x: 0.845, y: 0.10, w: 0.135, h: 0.85, style: st },  // 右侧本人头像列
+      ];
+      item.redactions = [...item.redactions, ...autoBlocks];
+      render();
+      if (!silent) showToast('已一键遮挡微信顶部昵称 + 左右头像列！可继续手动框选敏感数字');
+    }
+
+    function roundRectPath(c, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + rr, y);
+      c.arcTo(x + w, y, x + w, y + h, rr);
+      c.arcTo(x + w, y + h, x, y + h, rr);
+      c.arcTo(x, y + h, x, y, rr);
+      c.arcTo(x, y, x + w, y, rr);
+      c.closePath();
+    }
+
+    function drawRedactedSource(item, ignoreCompare) {
+      const sourceImg = item.img;
+      const off = document.createElement('canvas');
+      off.width = sourceImg.width;
+      off.height = sourceImg.height;
+      const g = off.getContext('2d');
+      g.drawImage(sourceImg, 0, 0);
+
+      if (!ignoreCompare && state.compareOriginal) return off;
+
+      const list = (!ignoreCompare && state.drawing) ? [...item.redactions, state.drawing] : item.redactions;
+      for (const r of list) {
+        const rx = Math.round(Math.min(r.x, r.x + r.w) * off.width);
+        const ry = Math.round(Math.min(r.y, r.y + r.h) * off.height);
+        const rw = Math.max(4, Math.round(Math.abs(r.w) * off.width));
+        const rh = Math.max(4, Math.round(Math.abs(r.h) * off.height));
+
+        if (r.style === 'solid') {
+          g.fillStyle = '#111827';
+          roundRectPath(g, rx, ry, rw, rh, 6);
+          g.fill();
+        } else if (r.style === 'blur') {
+          g.save();
+          roundRectPath(g, rx, ry, rw, rh, 8);
+          g.clip();
+          g.filter = 'blur(12px)';
+          g.drawImage(sourceImg, 0, 0);
+          g.fillStyle = 'rgba(255,255,255,0.18)';
+          g.fillRect(rx, ry, rw, rh);
+          g.restore();
+        } else {
+          const block = Math.max(8, Math.round(Math.min(off.width, off.height) * 0.018));
+          const tmp = document.createElement('canvas');
+          const sw = Math.max(2, Math.round(rw / block));
+          const sh = Math.max(2, Math.round(rh / block));
+          tmp.width = sw; tmp.height = sh;
+          tmp.getContext('2d').drawImage(sourceImg, rx, ry, rw, rh, 0, 0, sw, sh);
+          g.save();
+          g.imageSmoothingEnabled = false;
+          g.drawImage(tmp, 0, 0, sw, sh, rx, ry, rw, rh);
+          g.restore();
+        }
+      }
+      return off;
+    }
+
+    function renderToCanvas(targetCanvas, item, { showWatermark, ignoreCompare }) {
+      const c = targetCanvas.getContext('2d');
+      const src = drawRedactedSource(item, ignoreCompare);
+
+      if (!ignoreCompare && state.compareOriginal) {
+        targetCanvas.width = src.width;
+        targetCanvas.height = src.height;
+        c.drawImage(src, 0, 0);
+        return { x: 0, y: 0, w: targetCanvas.width, h: targetCanvas.height };
+      }
+
+      const preset = PRESETS[state.presetIdx];
+      const pad = state.pad;
+      const isMac = state.frame === 'mac-light' || state.frame === 'mac-dark';
+      const isPhone = state.frame === 'phone-dark' || state.frame === 'phone-light';
+      const barH = isMac ? 38 : 0;
+      const phoneBezel = isPhone ? 18 : 0;
+      const hasTitle = state.title.trim().length > 0;
+      const hasSub = state.sub.trim().length > 0;
+      const headerSpace = hasTitle ? (hasSub ? 114 : 74) : 0;
+
+      const baseW = Math.max(960, src.width + phoneBezel * 2 + pad * 2);
+      const baseH = src.height + barH + phoneBezel * 2 + pad * 2 + headerSpace;
+
+      let cw = baseW;
+      let ch = baseH;
+      if (state.ratio !== 'auto') {
+        const [rw, rh] = state.ratio.split(':').map(Number);
+        const target = rw / rh;
+        if (cw / ch > target) ch = Math.round(cw / target);
+        else cw = Math.round(ch * target);
+      }
+
+      targetCanvas.width = cw;
+      targetCanvas.height = ch;
+
+      // 背景渐变
+      const grad = c.createLinearGradient(0, 0, cw, ch);
+      grad.addColorStop(0, preset.colors[0]);
+      grad.addColorStop(0.52, preset.colors[1]);
+      grad.addColorStop(1, preset.colors[2]);
+      c.fillStyle = grad;
+      c.fillRect(0, 0, cw, ch);
+
+      // 顶部标题
+      if (hasTitle) {
+        c.save();
+        c.textAlign = 'center';
+        c.fillStyle = preset.darkText ? '#0f172a' : '#ffffff';
+        c.font = '900 40px "Microsoft YaHei", "PingFang SC", sans-serif';
+        c.fillText(state.title.trim(), cw / 2, pad + 38);
+        if (hasSub) {
+          c.fillStyle = preset.darkText ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.85)';
+          c.font = '600 22px "Microsoft YaHei", "PingFang SC", sans-serif';
+          c.fillText(state.sub.trim(), cw / 2, pad + 78);
+        }
+        c.restore();
+      }
+
+      const availW = cw - pad * 2 - phoneBezel * 2;
+      const availH = ch - pad * 2 - headerSpace - phoneBezel * 2;
+      const scale = Math.min(availW / src.width, (availH - barH) / src.height, 1.4);
+      const drawW = Math.round(src.width * scale);
+      const drawH = Math.round(src.height * scale);
+      const cardW = drawW + phoneBezel * 2;
+      const cardH = drawH + barH + phoneBezel * 2;
+      const cardX = Math.round((cw - cardW) / 2);
+      const cardY = Math.round(pad + headerSpace + (ch - pad * 2 - headerSpace - cardH) / 2);
+
+      // 阴影与主体底板
+      c.save();
+      if (state.shadow > 0) {
+        c.shadowColor = `rgba(15, 23, 42, ${(state.shadow / 100 * 0.56).toFixed(2)})`;
+        c.shadowBlur = Math.round(state.shadow * 1.2);
+        c.shadowOffsetY = Math.round(state.shadow * 0.44);
+      }
+      const outerR = isPhone ? Math.max(state.radius, 36) : state.radius;
+      roundRectPath(c, cardX, cardY, cardW, cardH, outerR);
+      if (state.frame === 'phone-dark') c.fillStyle = '#111827';
+      else if (state.frame === 'phone-light') c.fillStyle = '#f8fafc';
+      else if (state.frame === 'mac-dark') c.fillStyle = '#1e293b';
+      else c.fillStyle = '#ffffff';
+      c.fill();
+      c.restore();
+
+      if (isPhone) {
+        // 手机金属微边高光
+        c.save();
+        roundRectPath(c, cardX, cardY, cardW, cardH, outerR);
+        c.strokeStyle = state.frame === 'phone-dark' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.16)';
+        c.lineWidth = 3;
+        c.stroke();
+        c.restore();
+      } else if (state.frame === 'glass') {
+        c.save();
+        roundRectPath(c, cardX - 10, cardY - 10, cardW + 20, cardH + 20, outerR + 8);
+        c.fillStyle = 'rgba(255,255,255,0.22)';
+        c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.48)';
+        c.lineWidth = 2;
+        c.stroke();
+        c.restore();
+      }
+
+      // 绘制内部画面
+      const innerX = cardX + phoneBezel;
+      const innerY = cardY + phoneBezel;
+      const innerR = isPhone ? Math.max(outerR - 12, 18) : outerR;
+
+      c.save();
+      roundRectPath(c, innerX, innerY, drawW, drawH + barH, innerR);
+      c.clip();
+
+      if (barH > 0) {
+        c.fillStyle = state.frame === 'mac-dark' ? '#1e293b' : '#f1f5f9';
+        c.fillRect(innerX, innerY, drawW, barH);
+        ['#ff5f56', '#ffbd2e', '#27c93f'].forEach((col, i) => {
+          c.beginPath();
+          c.arc(innerX + 20 + i * 20, innerY + barH / 2, 6, 0, Math.PI * 2);
+          c.fillStyle = col;
+          c.fill();
+        });
+      }
+
+      c.drawImage(src, innerX, innerY + barH, drawW, drawH);
+
+      // 手机顶部精致灵动岛装饰
+      if (isPhone) {
+        const pillW = Math.round(drawW * 0.24);
+        const pillH = 18;
+        c.fillStyle = '#09090b';
+        roundRectPath(c, innerX + (drawW - pillW) / 2, innerY + 10, pillW, pillH, 9);
+        c.fill();
+      }
+      c.restore();
+
+      // 水印（仅在超每日免费额度且未买断时显示在留白右下角，绝不压图）
+      if (showWatermark) {
+        c.save();
+        c.font = '600 15px "Microsoft YaHei", sans-serif';
+        c.textAlign = 'right';
+        c.fillStyle = preset.darkText ? 'rgba(15,23,42,0.34)' : 'rgba(255,255,255,0.44)';
+        c.fillText('SnapGlow', cw - 20, ch - 16);
+        c.restore();
+      }
+
+      return { x: innerX, y: innerY + barH, w: drawW, h: drawH };
+    }
+
+    function render() {
+      const item = currentItem();
+      if (!item) return;
+      const willWatermark = !state.isPro && getUsedFree() >= DAILY_FREE_LIMIT;
+      state.imgRectOnCanvas = renderToCanvas(canvas, item, { showWatermark: willWatermark, ignoreCompare: false });
+    }
+
+    // 框选打码交互
+    function pointerToNorm(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+      const ir = state.imgRectOnCanvas;
+      return {
+        nx: Math.max(0, Math.min(1, (cx - ir.x) / ir.w)),
+        ny: Math.max(0, Math.min(1, (cy - ir.y) / ir.h)),
+      };
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!state.redactMode || !currentItem()) return;
+      canvas.setPointerCapture(e.pointerId);
+      const { nx, ny } = pointerToNorm(e);
+      state.drawing = { x: nx, y: ny, w: 0, h: 0, style: state.redactStyle };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.drawing) return;
+      const { nx, ny } = pointerToNorm(e);
+      state.drawing.w = nx - state.drawing.x;
+      state.drawing.h = ny - state.drawing.y;
+      render();
+    });
+    canvas.addEventListener('pointerup', () => {
+      if (!state.drawing || !currentItem()) return;
+      if (Math.abs(state.drawing.w) > 0.01 && Math.abs(state.drawing.h) > 0.01) {
+        currentItem().redactions.push({ ...state.drawing });
+      }
+      state.drawing = null;
+      render();
+    });
+
+    // 支持多图上传与粘贴
+    function loadFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+      if (!files.length) return;
+      const loaded = [];
+      let done = 0;
+      files.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            loaded[idx] = { id: Date.now() + idx, name: file.name, img, redactions: [] };
+            done++;
+            if (done === files.length) {
+              state.items = loaded;
+              state.activeIdx = 0;
+              renderBatchStrip();
+              render();
+              showToast(`已载入 ${files.length} 张截图！可统一调背景并逐张打码`);
+            }
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => loadFiles(e.target.files));
+    window.addEventListener('paste', (e) => {
+      const items = Array.from(e.clipboardData?.items || []).filter((i) => i.type.startsWith('image/'));
+      if (items.length) loadFiles(items.map((i) => i.getAsFile()));
+    });
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => e.preventDefault());
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
+
+    // 初始化 20 套背景色卡
+    const bgGrid = document.getElementById('bgGrid');
+    PRESETS.forEach((p, idx) => {
+      const div = document.createElement('div');
+      div.className = 'bg-swatch' + (idx === 0 ? ' active' : '');
+      div.style.background = `linear-gradient(135deg, ${p.colors[0]}, ${p.colors[1]}, ${p.colors[2]})`;
+      div.title = p.name + (p.pro ? ' (买断版)' : ' (免费)');
+      div.onclick = () => {
+        if (p.pro && !state.isPro) {
+          document.getElementById('licenseModal').classList.add('show');
+          showToast(`「${p.name}」为买断版高阶预设，可输入激活码解锁全部 20 套`);
+          return;
+        }
+        state.presetIdx = idx;
+        document.querySelectorAll('.bg-swatch').forEach((s, i) => s.classList.toggle('active', i === idx));
+        render();
+      };
+      bgGrid.appendChild(div);
+    });
+
+    // 控件绑定
+    document.querySelectorAll('.ratio-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.ratio = btn.dataset.ratio;
+        document.querySelectorAll('.ratio-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        render();
+      };
+    });
+    document.getElementById('rngPad').oninput = (e) => { state.pad = Number(e.target.value); document.getElementById('valPad').textContent = state.pad + 'px'; render(); };
+    document.getElementById('rngRadius').oninput = (e) => { state.radius = Number(e.target.value); document.getElementById('valRadius').textContent = state.radius + 'px'; render(); };
+    document.getElementById('rngShadow').oninput = (e) => { state.shadow = Number(e.target.value); document.getElementById('valShadow').textContent = state.shadow + '%'; render(); };
+    document.getElementById('frameStyle').onchange = (e) => { state.frame = e.target.value; render(); };
+    document.getElementById('inpTitle').oninput = (e) => { state.title = e.target.value; render(); };
+    document.getElementById('inpSub').oninput = (e) => { state.sub = e.target.value; render(); };
+    document.getElementById('redactStyle').onchange = (e) => { state.redactStyle = e.target.value; };
+
+    document.getElementById('btnWechatAutoMask').onclick = () => applyWechatAutoMask(false);
+    const btnRedact = document.getElementById('btnRedactMode');
+    btnRedact.onclick = () => {
+      state.redactMode = !state.redactMode;
+      btnRedact.classList.toggle('btn-active', state.redactMode);
+      btnRedact.textContent = state.redactMode ? '框选中（拖动打码）' : '手动框选打码';
+      canvas.classList.toggle('redact-cursor', state.redactMode);
+    };
+    document.getElementById('btnUndoRedact').onclick = () => { if (currentItem()) { currentItem().redactions.pop(); render(); } };
+    document.getElementById('btnClearRedact').onclick = () => { if (currentItem()) { currentItem().redactions = []; render(); } };
+    document.getElementById('btnDemoWechat').onclick = createWechatDemo;
+    document.getElementById('btnDemoOffer').onclick = createOfferDemo;
+
+    const btnCompare = document.getElementById('btnCompare');
+    btnCompare.onpointerdown = () => { state.compareOriginal = true; render(); };
+    btnCompare.onpointerup = () => { state.compareOriginal = false; render(); };
+    btnCompare.onpointerleave = () => { if (state.compareOriginal) { state.compareOriginal = false; render(); } };
+
+    // 单张导出（带每日 3 张免费无水印额度逻辑）
+    document.getElementById('btnDownload').onclick = () => {
+      const item = currentItem();
+      if (!item) return;
+      const usedFree = getUsedFree();
+      const freeNoWatermark = state.isPro || usedFree < DAILY_FREE_LIMIT;
+      const off = document.createElement('canvas');
+      renderToCanvas(off, item, { showWatermark: !freeNoWatermark, ignoreCompare: true });
+      const a = document.createElement('a');
+      a.download = `SnapGlow_${Date.now()}.png`;
+      a.href = off.toDataURL('image/png', 1.0);
+      a.click();
+      if (!state.isPro && usedFree < DAILY_FREE_LIMIT) {
+        incUsedFree();
+        updateQuotaAndLicenseUI();
+        render();
+        showToast(`高清无水印已导出！今日剩余免费无水印 ${Math.max(0, DAILY_FREE_LIMIT - getUsedFree())} 张`);
+      } else {
+        showToast(state.isPro ? '高清无水印 PNG 已导出！' : '高清 PNG 已导出（今日免费无水印已用完）');
+      }
+    };
+
+    document.getElementById('btnCopy').onclick = () => {
+      canvas.toBlob(async (blob) => {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast('已复制到剪贴板，可直接粘贴到小红书/微信！');
+        } catch {
+          showToast('当前浏览器不支持直接写入剪贴板，请点「导出高清 PNG」');
+        }
+      });
+    };
+
+    // 批量导出全部队列（核心 PRO 付费功能）
+    document.getElementById('btnBatchExport').onclick = () => {
+      if (!state.isPro) {
+        document.getElementById('licenseModal').classList.add('show');
+        showToast('「多图批量统一导出」为 19.9 买断版专属功能');
+        return;
+      }
+      if (!state.items.length) return;
+      state.items.forEach((item, idx) => {
+        setTimeout(() => {
+          const off = document.createElement('canvas');
+          renderToCanvas(off, item, { showWatermark: false, ignoreCompare: true });
+          const a = document.createElement('a');
+          a.download = `SnapGlow_批量_${idx + 1}_${Date.now()}.png`;
+          a.href = off.toDataURL('image/png', 1.0);
+          a.click();
+        }, idx * 280);
+      });
+      showToast(`正在批量导出全部 ${state.items.length} 张统一风格高清图...`);
+    };
+
+    // 激活码弹窗
+    const modal = document.getElementById('licenseModal');
+    document.getElementById('btnLicense').onclick = () => modal.classList.add('show');
+    document.getElementById('btnCloseModal').onclick = () => modal.classList.remove('show');
+    document.getElementById('btnActivate').onclick = () => {
+      const code = document.getElementById('inpCode').value.trim().toUpperCase();
+      if (/^SG2027-[A-Z0-9]{3,8}-[A-Z0-9]{3,8}$/.test(code)) {
+        state.isPro = true;
+        localStorage.setItem('snapglow_pro', '1');
+        updateQuotaAndLicenseUI();
+        modal.classList.remove('show');
+        render();
+        showToast('买断版已激活！无限无水印 + 批量导出 + 20套预设全部解锁');
+      } else {
+        showToast('激活码格式不正确，请核对后再试');
+      }
+    };
+
+    updateQuotaAndLicenseUI();
+    createWechatDemo();
+  </script>
+</body>
+</html>
